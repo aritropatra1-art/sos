@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone live location</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>html,body,#m{height:100%;margin:0}#i{position:fixed;z-index:999;top:8px;left:8px;right:8px;background:#fffd;padding:8px;border-radius:8px;font:14px sans-serif}</style>
+</head><body><div id="i">Connecting…</div><div id="m"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+// Asked once and kept in this browser only (never committed to git)
+let DB=localStorage.getItem("db"), KEY=localStorage.getItem("key");
+if(!DB||!KEY){DB=prompt("Firebase DB URL (DB_URL)");KEY=prompt("Secret key (DB_KEY)");
+  if(DB&&KEY){localStorage.setItem("db",DB);localStorage.setItem("key",KEY);}}
+DB=(DB||"").replace(/\/$/,"");
+const map=L.map('m').setView([20,0],2);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+let mk,ci,first=true,cur={};
+const info=document.getElementById('i');
+const es=new EventSource(DB+"/loc/"+KEY+".json");
+es.addEventListener('put',e=>{
+  const d=JSON.parse(e.data); if(d.data==null)return;
+  cur = d.path==="/" ? d.data : {...cur,[d.path.slice(1)]:d.data};
+  if(cur.lat==null)return;
+  const p=[cur.lat,cur.lon];
+  if(!mk){mk=L.marker(p).addTo(map);ci=L.circle(p,{radius:cur.acc||20}).addTo(map);}
+  else{mk.setLatLng(p);ci.setLatLng(p);ci.setRadius(cur.acc||20);}
+  if(first){map.setView(p,17);first=false;} else map.panTo(p);
+  info.textContent="Updated "+new Date(cur.t).toLocaleTimeString()+" · ±"+Math.round(cur.acc)+" m";
+});
+es.onerror=()=>info.textContent="Waiting for connection…";
+</script></body></html>
